@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Password Guardian - Strength Checker & Generator</title>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--text:#e2e8f0;--muted:#94a3b8;--accent:#38bdf8;--line:#334155}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex;justify-content:center;padding:24px}
+main{width:100%;max-width:640px}
+h1{margin:0 0 4px;font-size:1.7rem}
+.sub{color:var(--muted);margin:0 0 20px}
+.tabs{display:flex;gap:8px;margin-bottom:16px}
+.tabs button{flex:1;padding:10px;border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:8px;cursor:pointer;font-size:1rem}
+.tabs button.active{color:#0f172a;background:var(--accent);border-color:var(--accent);font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px}
+.hidden{display:none}
+.row{display:flex;gap:8px}
+input[type=text],input[type=password]{flex:1;padding:12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);font-size:1.05rem;font-family:monospace}
+button.btn{padding:10px 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);cursor:pointer}
+button.btn:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:#0f172a;border-color:var(--accent);font-weight:600}
+.meter{height:10px;background:var(--bg);border-radius:6px;margin:16px 0 6px;overflow:hidden}
+.bar{height:100%;width:0;transition:width .25s,background .25s}
+.label{display:flex;justify-content:space-between;font-weight:600}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.stat{background:var(--bg);border-radius:8px;padding:10px}
+.stat small{color:var(--muted);display:block}
+ul{list-style:none;padding:0;margin:10px 0}
+li{padding:4px 0;color:var(--muted)}
+li.ok{color:#4ade80}li.bad{color:#f87171}
+li.ok::before{content:"\2713  "}li.bad::before{content:"\2717  "}
+.tips li{color:var(--text);padding:6px 0;border-bottom:1px solid var(--line)}
+.tips li::before{content:"\2022  ";color:var(--accent)}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
+label{color:var(--text)}
+#len{width:100%}
+.out{font-family:monospace;font-size:1.2rem;word-break:break-all;background:var(--bg);border-radius:8px;padding:14px;margin:14px 0;min-height:52px}
+footer{color:var(--muted);font-size:.8rem;margin-top:18px;text-align:center}
+</style>
+</head>
+<body>
+<main>
+<h1>&#128737; Password Guardian</h1>
+<p class="sub">Check how strong your password is and generate secure ones. Everything runs in your browser; nothing is sent or stored.</p>
+
+<div class="tabs">
+<button class="active" data-tab="check">Checker</button>
+<button data-tab="gen">Generator</button>
+<button data-tab="tips">Security Tips</button>
+</div>
+
+<section id="check" class="card">
+<div class="row">
+<input id="pw" type="password" placeholder="Type a password to test" autocomplete="off">
+<button class="btn" id="toggle">Show</button>
+</div>
+<div class="meter"><div class="bar" id="bar"></div></div>
+<div class="label"><span id="verdict">Enter a password</span><span id="score"></span></div>
+<div class="stats">
+<div class="stat"><small>Estimated crack time</small><b id="crack">-</b></div>
+<div class="stat"><small>Entropy</small><b id="entropy">-</b></div>
+</div>
+<ul id="checks"></ul>
+<b>Suggestions</b>
+<ul id="suggest" class="tips"><li>Start typing to get suggestions.</li></ul>
+</section>
+
+<section id="gen" class="card hidden">
+<label>Length: <b id="lenv">16</b></label>
+<input type="range" id="len" min="8" max="64" value="16">
+<div class="opts">
+<label><input type="checkbox" id="oU" checked> Uppercase (A-Z)</label>
+<label><input type="checkbox" id="oL" checked> Lowercase (a-z)</label>
+<label><input type="checkbox" id="oN" checked> Numbers (0-9)</label>
+<label><input type="checkbox" id="oS" checked> Symbols (!@#$)</label>
+</div>
+<div class="out" id="out"></div>
+<div class="row">
+<button class="btn primary" id="make">Generate</button>
+<button class="btn" id="copy">Copy</button>
+<button class="btn" id="test">Test in Checker</button>
+</div>
+</section>
+
+<section id="tips" class="card hidden">
+<ul class="tips">
+<li>Use at least 12 characters. Length matters more than complexity.</li>
+<li>A passphrase of 4+ random words is strong and easy to remember.</li>
+<li>Never reuse a password across sites. One breach exposes them all.</li>
+<li>Use a password manager to store unique passwords.</li>
+<li>Turn on two-factor authentication (2FA) wherever possible.</li>
+<li>Avoid names, birthdays, and keyboard patterns like "qwerty".</li>
+<li>Beware of phishing: never enter a password on a link sent by email or SMS.</li>
+</ul>
+</section>
+
+<footer>Cyber Security Final Project &middot; Password Strength Checker &amp; Generator</footer>
+</main>
+
+<script>
+const COMMON = ["password","123456","12345678","123456789","qwerty","abc123","password1","111111","iloveyou","admin","welcome","monkey","letmein","dragon","football","login","princess","sunshine","master","hello","freedom","whatever","trustno1","passw0rd","qwerty123","1q2w3e4r","india123","admin123","000000","123123"];
+const $ = id => document.getElementById(id);
+
+function analyze(p){
+  const has = {
+    len8:p.length>=8, len12:p.length>=12,
+    lower:/[a-z]/.test(p), upper:/[A-Z]/.test(p),
+    digit:/\d/.test(p), symbol:/[^A-Za-z0-9]/.test(p)
+  };
+  const lowered = p.toLowerCase();
+  const common = COMMON.some(c => lowered === c || (c.length>=6 && lowered.includes(c)));
+  const repeat = /(.)\1{2,}/.test(p);
+  const seq = /(abc|bcd|cde|def|123|234|345|456|567|678|789|qwe|wer|asd|sdf)/i.test(p);
+  let pool = 0;
+  if(has.lower) pool+=26; if(has.upper) pool+=26; if(has.digit) pool+=10; if(has.symbol) pool+=33;
+  let entropy = p.length ? p.length*Math.log2(Math.max(pool,2)) : 0;
+  if(common) entropy = Math.min(entropy,15);
+  if(repeat) entropy*=0.8;
+  if(seq) entropy*=0.85;
+  return {has,common,repeat,seq,entropy};
+}
+function crackTime(e){
+  const secs = Math.pow(2,e)/2/1e10; // offline attack, 10 billion guesses/sec
+  if(secs<1) return "Instantly";
+  const u=[["seconds",60],["minutes",60],["hours",24],["days",365],["years",100],["centuries",1e9]];
+  let v=secs,i=0;
+  while(i<u.length-1 && v>=u[i][1]){v/=u[i][1];i++;}
+  if(i===5 && v>1e6) return "Millions of centuries+";
+  return Math.round(v).toLocaleString()+" "+u[i][0];
+}
+function rate(e){
+  if(e<28) return ["Very Weak","#ef4444",15];
+  if(e<36) return ["Weak","#f97316",35];
+  if(e<60) return ["Fair","#eab308",55];
+  if(e<80) return ["Strong","#84cc16",80];
+  return ["Very Strong","#22c55e",100];
+}
+function update(){
+  const p=$("pw").value;
+  if(!p){
+    $("bar").style.width="0";$("verdict").textContent="Enter a password";$("score").textContent="";
+    $("crack").textContent="-";$("entropy").textContent="-";$("checks").innerHTML="";
+    $("suggest").innerHTML="<li>Start typing to get suggestions.</li>";return;
+  }
+  const a=analyze(p), [name,color,pct]=rate(a.entropy);
+  $("bar").style.width=pct+"%";$("bar").style.background=color;
+  $("verdict").textContent=name;$("verdict").style.color=color;
+  $("score").textContent=pct+"/100";
+  $("crack").textContent=crackTime(a.entropy);
+  $("entropy").textContent=Math.round(a.entropy)+" bits";
+  const items=[[a.has.len12,"At least 12 characters"],[a.has.upper&&a.has.lower,"Upper and lowercase letters"],
+    [a.has.digit,"Contains a number"],[a.has.symbol,"Contains a symbol"],
+    [!a.common,"Not a common password"],[!a.repeat,"No repeated characters (aaa)"],[!a.seq,"No simple sequences (abc, 123)"]];
+  $("checks").innerHTML=items.map(([ok,t])=>`<li class="${ok?"ok":"bad"}">${t}</li>`).join("");
+  const s=[];
+  if(a.common) s.push("This is a very common password. Attackers try these first. Change it.");
+  if(!a.has.len12) s.push("Make it at least 12 characters long.");
+  if(!(a.has.upper&&a.has.lower)) s.push("Mix uppercase and lowercase letters.");
+  if(!a.has.digit) s.push("Add some numbers.");
+  if(!a.has.symbol) s.push("Add symbols such as ! @ # $ %.");
+  if(a.repeat) s.push("Avoid repeating the same character.");
+  if(a.seq) s.push("Avoid predictable sequences like abc or 123.");
+  if(!s.length) s.push("Great password! Use it for only one account and store it in a password manager.");
+  $("suggest").innerHTML=s.map(t=>`<li>${t}</li>`).join("");
+}
+function randInt(max){ // unbiased secure random
+  const a=new Uint32Array(1), lim=Math.floor(4294967296/max)*max;
+  do{crypto.getRandomValues(a);}while(a[0]>=lim);
+  return a[0]%max;
+}
+function generate(){
+  const sets=[];
+  if($("oU").checked) sets.push("ABCDEFGHIJKLMNOPQRSTUVWXYZ");
+  if($("oL").checked) sets.push("abcdefghijklmnopqrstuvwxyz");
+  if($("oN").checked) sets.push("0123456789");
+  if($("oS").checked) sets.push("!@#$%^&*()-_=+[]{};:,.?");
+  if(!sets.length){$("out").textContent="Select at least one option";return;}
+  const len=+$("len").value, all=sets.join("");
+  const chars=sets.map(s=>s[randInt(s.length)]); // one from each chosen set
+  while(chars.length<len) chars.push(all[randInt(all.length)]);
+  for(let i=chars.length-1;i>0;i--){const j=randInt(i+1);[chars[i],chars[j]]=[chars[j],chars[i]];}
+  $("out").textContent=chars.join("");
+}
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x===b));
+  ["check","gen","tips"].forEach(id=>$(id).classList.toggle("hidden",id!==b.dataset.tab));
+});
+$("pw").addEventListener("input",update);
+$("toggle").onclick=()=>{const h=$("pw").type==="password";$("pw").type=h?"text":"password";$("toggle").textContent=h?"Hide":"Show";};
+$("len").oninput=()=>{$("lenv").textContent=$("len").value;generate();};
+["oU","oL","oN","oS"].forEach(id=>$(id).onchange=generate);
+$("make").onclick=generate;
+$("copy").onclick=async()=>{try{await navigator.clipboard.writeText($("out").textContent);$("copy").textContent="Copied!";setTimeout(()=>$("copy").textContent="Copy",1200);}catch(e){}};
+$("test").onclick=()=>{$("pw").value=$("out").textContent;document.querySelector('[data-tab=check]').click();update();};
+generate();
+</script>
+</body>
+</html>
